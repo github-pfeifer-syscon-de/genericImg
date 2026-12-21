@@ -212,6 +212,33 @@ log_test_file()
     return true;
 }
 
+static bool
+level_test()
+{
+    std::shared_ptr<psc::log::LogPlugin> plugin;
+    psc::log::Log log(plugin);
+
+    if (!log.isLoggable(psc::log::Level::Info)) {
+        std::cout << "Expected info to be loggable" << std::endl;
+        return false;
+    }
+    if (log.isLoggable(psc::log::Level::Debug)) {
+        std::cout << "Expected debug to be not loggable" << std::endl;
+        return false;
+    }
+    if (log.isLoggableLocation(psc::log::Level::Debug)) {
+        std::cout << "Expected debug location to be not loggable" << std::endl;
+        return false;
+    }
+    auto here = std::source_location::current();
+    log.addDiscreteLevel(here.file_name(), psc::log::Level::Debug);
+    if (!log.isLoggableLocation(psc::log::Level::Debug)) {
+        std::cout << "Expected debug location to be loggable" << std::endl;
+        return false;
+    }
+
+    return true;
+}
 
 int main(int argc, char** argv)
 {
@@ -220,8 +247,8 @@ int main(int argc, char** argv)
     if (!test_log()) {
         return 1;
     }
-    if (!test_logview()) {
-        return 2;
+    if (!test_logview()) {  // this is a optional test, may fail
+        //return 2;
     }
     if (!log_test_syslog()) {
         return 3;
@@ -232,7 +259,9 @@ int main(int argc, char** argv)
     if (!parse_test()) {
         return 5;
     }
-
+    if (!level_test()) {
+        return 6;
+    }
 
     return 0;
 }

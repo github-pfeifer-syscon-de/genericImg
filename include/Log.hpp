@@ -22,10 +22,13 @@
 #include <source_location>
 #include <memory>
 #include <glibmm.h>
+#include <unordered_map>
 #include <giomm-2.4/giomm.h>
 
 #include "StringUtils.hpp"
 #include "psc_format.hpp"
+
+#include <unordered_set>
 
 namespace psc {
 namespace log {
@@ -125,10 +128,14 @@ public:
     void log(Level level
             , std::function< Glib::ustring(void) >&& lambda
             , const std::source_location location = std::source_location::current());
+    [[deprecated("see isLoggable(level,location)")]]
     inline bool isLoggable(Level level)
     {
         return level <= m_level;
     }
+    bool isLoggableLocation(Level level, const std::source_location location = std::source_location::current());
+    void addDiscreteLevel(const std::string& locationFileName, Level level);
+    void removeDiscreteLevel(const std::string& locationFileName);
     [[deprecated("see logAdd")]]
     static void logNow(Level level
             , const Glib::ustring& msg
@@ -163,6 +170,8 @@ private:
     Level m_level;
     std::shared_ptr<LogPlugin> m_plugin;
     static std::shared_ptr<Log> m_log;
+    // using string hashes for simplfied lookups for string and stringviews
+    std::unordered_map<std::size_t, Level> m_locationLevels;
 };
 
 

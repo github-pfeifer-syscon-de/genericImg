@@ -199,7 +199,7 @@ Log::log(Level level
         , const Glib::ustring& msg
         , const std::source_location location)
 {
-    if (m_plugin && isLoggable(level)) {
+    if (m_plugin && isLoggableLocation(level, location)) {
         m_plugin->log(level, msg, location);
     }
 }
@@ -209,7 +209,7 @@ Log::log(Level level
         , std::function< Glib::ustring(void) >&& lambda
         , const std::source_location location)
 {
-    if (m_plugin && isLoggable(level)) {
+    if (m_plugin && isLoggableLocation(level, location)) {
         m_plugin->log(level, lambda(), location);
     }
 }
@@ -239,7 +239,7 @@ Log::logAdd(Level level
         , const std::source_location location)
 {
     if (m_log) {
-        if (m_log->isLoggable(level)) {
+        if (m_log->isLoggableLocation(level, location)) {
             m_log->log(level, msg, location);
         }
     }
@@ -253,10 +253,10 @@ Log::logAdd(Level level
 void
 Log::logAdd(Level level
         , std::function< Glib::ustring(void) >&& lambda
-	    , const std::source_location location)
+	, const std::source_location location)
 {
 	if (m_log) {
-        if (m_log->isLoggable(level)) {
+        if (m_log->isLoggableLocation(level, location)) {
             m_log->log(level, lambda(), location);
     	}
 	}
@@ -267,6 +267,43 @@ Log::logAdd(Level level
     }
 }
 
+bool
+Log::isLoggableLocation(Level level, const std::source_location location)
+{
+    if (level <= m_level) {
+        return true;
+    }
+    if (!m_locationLevels.empty()) {    // for most cases avoid effort to stringify
+        auto hash = std::hash<std::string_view>{}(location.file_name());
+        //std::cout << "isLoggableLocation " << location.file_name()
+        //          << " hash " << hash << std::endl;
+        auto discreteLevel = m_locationLevels.find(hash);
+        if (discreteLevel != m_locationLevels.end()) {
+            auto discLevel =discreteLevel->second;
+            return level <= discLevel;
+        }
+    }
+    return false;
+}
+
+void
+Log::addDiscreteLevel(const std::string& locationFileName, Level level)
+{
+    auto hash = std::hash<std::string>{}(locationFileName);
+    //std::cout << "addDiscreteLevel " << locationFileName
+    //          << " hash " << hash << std::endl;
+    m_locationLevels.insert(std::pair(hash, level));
+}
+
+void
+Log::removeDiscreteLevel(const std::string& locationFileName)
+{
+    auto hash = std::hash<std::string>{}(locationFileName);
+    auto discreteLevel = m_locationLevels.find(hash);
+    if (discreteLevel != m_locationLevels.end()) {
+        m_locationLevels.erase(discreteLevel);
+    }
+}
 
 Glib::ustring
 Log::getTimestamp()
